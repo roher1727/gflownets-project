@@ -53,20 +53,33 @@ def log_diff(s):
     return np.log(s.where(s > 0)).diff()
 
 
-def fundamentals(fund, days):
+def fundamentals(fund, close, days):
     # point in time: a filing is used from the day after the sec filing date
     fund = fund.copy()
     fund["date"] = pd.to_datetime(fund["filed"]).dt.normalize() + pd.Timedelta(days=1)
-    out = {}
-    for col in FUND_COLS:
+    raw = {}
+    for col in ["ebitdax", "ebitda", "fcf", "payout", "net_debt", "shares"]:
         wide = fund.pivot_table(index="date", columns="ticker", values=col, aggfunc="last")
-        wide = on_days(wide, days).reindex(columns=TICKERS)
-        # rank inside each sub-sector between -0.5 and 0.5, missing = sector median = 0
+        raw[col] = on_days(wide, days).reindex(columns=TICKERS)
+
+    # ratios with the price of each day
+    mcap = close * raw["shares"]
+    ratios = {
+        "ev_ebitdax": (mcap + raw["net_debt"]) / raw["ebitdax"],
+        "fcf_yield": raw["fcf"] / mcap,
+        "nd_ebitda": raw["net_debt"] / raw["ebitda"],
+        "sh_yield": raw["payout"] / mcap,
+    }
+
+    # rank inside each sub-sector between -0.5 and 0.5, missing = sector median = 0
+    out = {}
+    for col, wide in ratios.items():
         ranked = []
         for sector in set(SECTOR_OF.values()):
             names = [t for t in TICKERS if SECTOR_OF[t] == sector]
-            n = wide[names].notna().sum(axis=1)
-            ranked.append(wide[names].rank(axis=1).sub(1).div(n - 1, axis=0) - 0.5)
+            x = wide[names].replace([np.inf, -np.inf], np.nan)
+            n = x.notna().sum(axis=1)
+            ranked.append(x.rank(axis=1).sub(1).div(n - 1, axis=0) - 0.5)
         out[col] = pd.concat(ranked, axis=1)[TICKERS].fillna(0.0)
     return out
 
@@ -100,7 +113,7 @@ def asset_features(prices, market, days, fund=None):
         "beta_crack": rolling_beta(ret, crack.diff()),
     }
     if fund is not None:
-        feats.update(fundamentals(fund, days))
+        feats.update(fundamentals(fund, c, days))
     else:
         feats.update({col: pd.DataFrame(0.0, index=days, columns=TICKERS) for col in FUND_COLS})
 
