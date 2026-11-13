@@ -18,8 +18,9 @@ python3 -m venv .venv
 From the repo folder:
 
 ```
-.venv/bin/python -m pipeline.download   # raw data -> data/raw
-.venv/bin/python -m pipeline.build      # features -> data/processed
+.venv/bin/python -m pipeline.download       # raw data -> data/raw
+.venv/bin/python -m pipeline.fundamentals   # sec edgar -> data/raw/fundamentals.csv
+.venv/bin/python -m pipeline.build          # features -> data/processed
 ```
 
 ### Use
@@ -54,12 +55,12 @@ Global (12): `wti_curve, brent_curve, crack_321, ng_spread, wti_brent, eia_crude
 | spot WTI, Henry Hub, NYH gasoline and ULSD (for betas) | FRED |
 | OVX, 10y breakeven, 3m tbill | FRED |
 | crude and distillate weekly stocks | EIA |
+| fundamentals from 10-Q and 10-K | SEC EDGAR (xbrl company facts) |
 
 Not free, put them in `data/raw/` if you have them (if not the features are 0):
 
 - `curves.csv`: `date, CL1, CL6, CO1, CO6, NG1, NG3`
 - `rigs.csv`: `date, rigs` (baker hughes US total, friday)
-- `fundamentals.csv`: `ticker, filed, ev_ebitdax, fcf_yield, nd_ebitda, sh_yield` (filed = SEC filing date)
 - `delisted/<TICKER>.csv`: `Date, Open, High, Low, Close, Adj Close, Volume` for PXD, MRO, HES and CTRA, yahoo does not have them anymore
 
 ### Notes
@@ -67,4 +68,6 @@ Not free, put them in `data/raw/` if you have them (if not the features are 0):
 - Betas use spot prices so there are no futures roll jumps.
 - EIA data is used from the wednesday release, fundamentals from the day after the filing.
 - Global features are not normalized.
-- SHEL, TTE and BP do not file 10-Q, so they will have less fundamentals.
+- Fundamentals are trailing 12 months (last 4 quarters), the ratios use the price of each day.
+- SHEL, TTE, BP (20-F, ifrs) and ENB (reports in CAD) have no fundamentals, they get 0 (sector median).
+- PSX, COP and VLO use their own xbrl tags for capex, so fcf_yield is missing in some quarters.
