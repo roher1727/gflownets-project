@@ -26,6 +26,8 @@ FLOWS = {
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
     ],
+    "net_income": ["NetIncomeLoss", "ProfitLoss"],
+    "taxes": ["IncomeTaxExpenseBenefit"],
     "dda": ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization", "Depreciation"],
     "exploration": ["ExplorationExpense"],
     "cfo": ["NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"],
@@ -45,6 +47,7 @@ FLOWS = {
         "DividendsCommonStock",
     ],
     "buybacks": ["PaymentsForRepurchaseOfCommonStock", "PaymentsForRepurchaseOfCommonUnits", "PaymentsForRepurchaseOfEquity"],
+    "investing": ["NetCashProvidedByUsedInInvestingActivities", "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations"],
 }
 BALANCE = {
     "debt_lt": ["LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations", "LongTermDebt"],
@@ -101,9 +104,12 @@ def company(ticker, cik):
     df = pd.DataFrame({k: s.groupby(level=0).last() for k, s in items.items()}).sort_index().ffill(limit=4)
 
     out = pd.DataFrame(index=df.index)
-    out["ebitda"] = df["ebit"] + df["dda"]
+    # PSX and COP use their own tags for income before taxes, then net income + taxes
+    ebit = df["ebit"].fillna(df["net_income"] + df["taxes"].fillna(0))
+    out["ebitda"] = ebit + df["dda"]
     out["ebitdax"] = out["ebitda"] + df["exploration"].fillna(0)
-    out["fcf"] = df["cfo"] - df["capex"]
+    # PSX and COP (after 2022) use their own tag for capex, then we use all the investing cash flow
+    out["fcf"] = df["cfo"] - df["capex"].fillna(-df["investing"])
     out["payout"] = df["dividends"].fillna(0) + df["buybacks"].fillna(0)
     out["net_debt"] = df["debt_lt"] + df["debt_st"].fillna(0) - df["cash"].fillna(0)
     out["shares"] = df["shares"]
