@@ -16,7 +16,7 @@ DELISTED = {
     "PXD": "2024-05-02",  # bought by XOM
     "MRO": "2024-11-21",  # bought by COP
     "HES": "2025-07-17",  # bought by CVX
-    "CTRA": "2026-05-06",  # merged with DVN, check exact day
+    "CTRA": "2026-05-06",  # merged with DVN on 2026-05-07
 }
 
 TICKERS = [t for names in SECTORS.values() for t in names]
