@@ -79,4 +79,4 @@ Not free, put them in `data/raw/` if you have them (if not the features are 0):
 - Global features are not normalized.
 - Fundamentals are trailing 12 months (last 4 quarters), the ratios use the price of each day.
 - SHEL, TTE, BP (20-F, ifrs) and ENB (reports in CAD) have no fundamentals, they get 0 (sector median).
-- PSX, COP and VLO use their own xbrl tags for capex, so fcf_yield is missing in some quarters.
+- PSX and COP use their own xbrl tags for capex and income before taxes, then we use the investing cash flow for capex and net income + taxes for ebit.
