@@ -13,6 +13,7 @@ class EnergyData:
         assets = pd.read_parquet(f"{folder}/asset_daily.parquet").set_index(["date", "ticker"])
         glob = pd.read_parquet(f"{folder}/global_daily.parquet")
         self.days = glob.index
+        self.horizon = horizon
         self.tickers = list(assets.index.unique("ticker"))
         self.sectors = [SECTOR_OF[t] for t in self.tickers]
 
@@ -27,6 +28,24 @@ class EnergyData:
     def dates(self):
         # dates with a full lookback window
         return self.days[L - 1:]
+
+    def splits(self, train_years=5, months=6, purge=20):
+        # expanding walk forward (spec section 5): train from the start, then 6 months val
+        # and 6 months test. we drop the first `purge` days of val and test so the
+        # forward returns of the end of train (and val) do not overlap with them
+        days = self.dates()[:-self.horizon]  # last days have no forward return yet
+        folds = []
+        end = days[0] + pd.DateOffset(years=train_years)
+        while end + pd.DateOffset(months=2 * months) <= days[-1]:
+            val_end = end + pd.DateOffset(months=months)
+            test_end = val_end + pd.DateOffset(months=months)
+            folds.append({
+                "train": days[days < end],
+                "val": days[(days >= end) & (days < val_end)][purge:],
+                "test": days[(days >= val_end) & (days < test_end)][purge:],
+            })
+            end = end + pd.DateOffset(months=months)
+        return folds
 
     def snapshot(self, T):
         t = self.days.get_loc(pd.Timestamp(T))
