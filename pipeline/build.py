@@ -26,7 +26,9 @@ if __name__ == "__main__":
     eia = pd.read_parquet(RAW / "eia.parquet")
     fund = read_optional("fundamentals.csv")
     curves = read_optional("curves.csv", index_col="date", parse_dates=True)
-    rigs = read_optional("rigs.csv", index_col="date", parse_dates=True)
+    # weekly baker hughes if you have it, if not the monthly one from eia
+    rigs_file = "rigs.csv" if (RAW / "rigs.csv").exists() else "rigs_monthly.csv"
+    rigs = read_optional(rigs_file, index_col="date", parse_dates=True)
 
     # nyse trading days, XLE trades all of them
     days = pd.DatetimeIndex(sorted(prices.loc[prices.ticker == "XLE", "date"].unique()), name="date")

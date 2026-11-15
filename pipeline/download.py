@@ -40,6 +40,10 @@ EIA = {
     "dist_stocks": "https://www.eia.gov/dnav/pet/hist_xls/WDISTUS1w.xls",
 }
 
+# us oil and gas rigs, monthly average of the baker hughes weekly count
+# the weekly file from baker hughes can not be downloaded with a script, eia has the monthly one
+RIGS = "https://www.eia.gov/dnav/ng/hist_xls/E_ERTRR0_XR0_NUS_Cm.xls"
+
 
 def clean_cols(df):
     df.columns = [str(c).lower().replace(" ", "_") for c in df.columns]
@@ -91,9 +95,20 @@ def download_eia():
     return eia
 
 
+def download_rigs():
+    r = requests.get(RIGS, timeout=60)
+    r.raise_for_status()
+    df = pd.read_excel(io.BytesIO(r.content), sheet_name="Data 1", skiprows=2)
+    # the average of a month is known when the month ends, use it from the 1st of the next month
+    df["date"] = df["Date"] + pd.offsets.MonthBegin(1)
+    df["rigs"] = df.iloc[:, 1]
+    return df.loc[df["date"] >= START, ["date", "rigs"]]
+
+
 if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)
     download_prices().to_parquet(RAW / "prices.parquet", index=False)
     download_market().to_parquet(RAW / "market.parquet")
     download_eia().to_parquet(RAW / "eia.parquet")
+    download_rigs().to_csv(RAW / "rigs_monthly.csv", index=False)
     print("done")
