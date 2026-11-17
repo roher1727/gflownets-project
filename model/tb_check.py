@@ -8,7 +8,7 @@ from model.reward import log_reward, utility
 from pipeline.loader import EnergyData
 
 torch.manual_seed(0)
-BETA = 2.0
+BETA = 8.0
 BATCH = 64
 
 data = EnergyData(horizon=20)
