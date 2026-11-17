@@ -57,9 +57,11 @@ for t in range(K):
 logR = log_reward(utility(env.weights(state), s), beta)
 ```
 
-lam_cvar and lam_hhi are not in the spec (10 and 1 for now). fwd is annualized for the sharpe, cvar is daily.
+sharpe is over the horizon, not annual (with the annual one about 25% of U hit the clip at 5). cvar is daily. lam_cvar and lam_hhi are not in the spec, 20 and 10 for now (with 10 and 1 they did almost nothing). with this scale beta should be around 8.
 
-`python -m model.tb_check` trains a small mlp with tb on one day to check that env and reward work together (about 15s, U goes from -1.7 random to about 0.5).
+`python -m model.tb_check` trains a small mlp with tb on one day to check that env and reward work together (about 15s, U goes from -1.7 random to -1.1).
+
+`python -m model.grid` does the same for lam_cvar (0, 10, 20, 40), lam_hhi (0, 5, 10, 20) and beta (4, 8, 16) on 6 days (about 15 min). what we got: beta 4 is almost random, beta 16 does not converge and with lam_hhi=0 it can collapse to cash, beta 8 with lam_cvar 20-40 and lam_hhi 5-10 looks good. lam_hhi does not add many names (the 15% and 40% caps already do that) but tb trains better with it. this is in sample, the final values have to be chosen on the val folds with the real model.
 
 ### sources
 
