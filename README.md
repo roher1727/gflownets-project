@@ -59,6 +59,8 @@ logR = log_reward(utility(env.weights(state), s), beta)
 
 lam_cvar and lam_hhi are not in the spec (10 and 1 for now). fwd is annualized for the sharpe, cvar is daily.
 
+`python -m model.tb_check` trains a small mlp with tb on one day to check that env and reward work together (about 15s, U goes from -1.7 random to about 0.5).
+
 ### sources
 
 - prices: yahoo, delisted ones (PXD, MRO, HES, CTRA) from tiingo
