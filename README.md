@@ -41,6 +41,24 @@ asset features: log_ret, oc_ret, hl_range, dollar_vol, vol_ratio, rv20, rv60, rs
 
 global features: wti_curve, brent_curve, crack_321, ng_spread, wti_brent, eia_crude_z, eia_dist_z, rigs, ovx, dxy, breakeven, tbill
 
+### env and reward (spec sections 4 and 5)
+
+```python
+from model.env import PortfolioEnv, K
+from model.reward import utility, log_reward
+
+env = PortfolioEnv(data.sectors, s["M"])
+state = env.reset(batch)  # (batch, N+1), last one is cash
+for t in range(K):
+    mask = env.mask(state)  # logits = -inf where mask is False
+    # action = sample from your policy
+    state = env.step(state, action)
+    # env.log_pb(state) for the tb loss
+logR = log_reward(utility(env.weights(state), s), beta)
+```
+
+lam_cvar and lam_hhi are not in the spec (10 and 1 for now). fwd is annualized for the sharpe, cvar is daily.
+
 ### sources
 
 - prices: yahoo, delisted ones (PXD, MRO, HES, CTRA) from tiingo
