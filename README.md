@@ -78,5 +78,7 @@ we dont have the futures curves (CL6, CO6, NG3), if someone has them put `data/r
 - betas with spot prices so no roll jumps
 - EIA from the wednesday release, fundamentals from the day after the filing, monthly rigs from the 1st of next month
 - global features are not normalized
-- fundamentals are last 4 quarters. SHEL, TTE, BP and ENB dont file 10-K so they get 0 (sector median)
+- fundamentals are last 4 quarters, or the full year when the quarters dont add up. if a company has two tags for the same balance item we use the one it uses more
+- SHEL, TTE and BP come from their 20-F and 6-K (ifrs), only from 2018, before that they get 0 (sector median). BP has no share count in the sec data so it only has nd_ebitda. one SHEL adr is 2 shares and one BP adr is 6
+- ENB reports in CAD, we pass it to USD with the FRED rate (DEXCAUS) of the filing day
 - PSX and COP use their own tags for capex and pretax income, we use investing cash flow and net income + taxes
