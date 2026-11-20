@@ -1,4 +1,4 @@
-"""Synthetic tests; run from repository root: python -m unittest discover -s tests -p test_ts_gfn.py"""
+
 import tempfile
 import unittest
 from pathlib import Path
@@ -81,7 +81,7 @@ class TestTSGFN(unittest.TestCase):
             self.assertTrue(np.isfinite(first['samples'].utility).all())
             np.testing.assert_allclose(first['samples'].utility, second['samples'].utility)
             trained = first['summary'].query('method != "Random"')
-            self.assertTrue((trained.reward_evals == 24).all())
+            self.assertTrue((trained.reward_evals == 24 + self.cfg.calibration_samples).all())
             self.assertTrue((trained.diagnostic_reward_evals == 56).all())
             from model.ts_gfn import plot_comparison
             import matplotlib
