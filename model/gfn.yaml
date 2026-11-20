@@ -1,0 +1,135 @@
+# config for model/gfn_train.py, it is the default train config of the gflownet library
+# with our proxy and values. the env is not here because we pass it from python
+
+device: cpu
+float_precision: 32
+
+gflownet:
+  _target_: gflownet.gflownet.GFlowNetAgent
+  seed: 0
+  optimizer:
+    lr: 0.001
+    lr_decay_period: 1000000
+    lr_decay_gamma: 0.5
+    method: adam
+    adam_beta1: 0.9
+    adam_beta2: 0.999
+    sgd_momentum: 0.9
+    batch_size:
+      forward: 64
+      backward_dataset: 0
+      backward_replay_reward: 0
+      backward_replay_loss: 0
+    train_to_sample_ratio: 1
+    n_train_steps: 1500
+    bootstrap_tau: 0.0
+    clip_grad_norm: 0.0
+    lr_z_mult: 100
+    z_dim: 16
+  state_flow: null
+  mask_invalid_actions: true
+  temperature_logits: 1.0
+  random_action_prob: 0.0
+  replay_sampling: permutation
+  train_sampling: permutation
+  use_context: false
+  garbage_collection_period: 0
+  collect_reversed_logprobs: false
+
+loss:
+  _target_: gflownet.losses.trajectorybalance.TrajectoryBalance
+  early_stopping_th: 0.0
+  ema_alpha: 0.5
+
+# backward null = uniform pb, same as env.log_pb in model/env.py
+policy:
+  _target_: gflownet.policy.base.Policy
+  shared: null
+  forward:
+    type: mlp
+    n_hid: 128
+    n_layers: 2
+    checkpoint: null
+    reload_ckpt: false
+  backward: null
+
+# R = exp(beta * clip(U, -5, 5))
+proxy:
+  _target_: model.gfn_env.PortfolioProxy
+  date: "2024-06-28"
+  horizon: 20
+  lam_cvar: 20.0
+  lam_hhi: 10.0
+  reward_function: exponential
+  logreward_function: null
+  reward_function_kwargs:
+    beta: 8.0
+    alpha: 1.0
+  reward_min: 0.0
+  do_clip_rewards: false
+
+logger:
+  _target_: gflownet.utils.logger.Logger
+  do:
+    online: false
+    times: false
+  project_name: GFlowNet
+  logdir:
+    root: logs
+    path: logs/gfn
+    ckpts: ckpts
+    overwrite: true
+  debug: false
+  lightweight: false
+  progressbar:
+    skip: true
+    n_iters_mean: 100
+  context: '0'
+  notes: null
+  entity: null
+  run_id: null
+  is_resumed: false
+  run_name: null
+  run_name_date: true
+  run_name_job: true
+
+# no test set, so no metrics for now
+evaluator:
+  _target_: gflownet.evaluator.base.BaseEvaluator
+  first_it: false
+  period: -1
+  'n': 100
+  kde:
+    bandwidth: 0.1
+    kernel: gaussian
+  n_top_k: 5000
+  top_k: 100
+  top_k_period: -1
+  n_trajs_logprobs: 10
+  logprobs_batch_size: 100
+  logprobs_bootstrap_size: 10000
+  max_data_logprobs: 100000.0
+  n_grid: 40000
+  train_log_period: 1
+  checkpoints_period: -1
+  metrics: all
+
+buffer:
+  _target_: gflownet.buffer.base.BaseBuffer
+  replay_buffer: null
+  replay_capacity: 0
+  replay_criterion: reward
+  train:
+    type: null
+    path: null
+    'n': null
+    seed: null
+  test:
+    type: null
+    path: null
+    'n': null
+    seed: null
+  use_main_buffer: false
+  check_diversity: false
+  diversity_check_reward_similarity: 0.1
+  progress_process_dataset: false
