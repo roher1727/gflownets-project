@@ -6,3 +6,4 @@ xlrd
 pyarrow
 requests
 torch
+gflownet @ git+https://github.com/alexhernandezgarcia/gflownet@621617801e63c5c24aba63baa82987133cbe0239
