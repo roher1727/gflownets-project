@@ -63,6 +63,12 @@ sharpe is over the horizon, not annual (with the annual one about 25% of U hit t
 
 `python -m model.grid` does the same for lam_cvar (0, 10, 20, 40), lam_hhi (0, 5, 10, 20) and beta (4, 8, 16) on 6 days (about 15 min). what we got: beta 4 is almost random, beta 16 does not converge and with lam_hhi=0 it can collapse to cash, beta 8 with lam_cvar 20-40 and lam_hhi 5-10 looks good. lam_hhi does not add many names (the 15% and 40% caps already do that) but tb trains better with it. this is in sample, the final values have to be chosen on the val folds with the real model.
 
+### gflownet library
+
+the [gflownet library](https://github.com/alexhernandezgarcia/gflownet) is in requirements.txt (it installs torch 2.5.1). `model/gfn_env.py` has the same env and reward written for it (`Portfolio` and `PortfolioProxy`), so we can use their agent, losses and policies.
+
+`python -m model.gfn_train` trains their tb agent on one day with the config in `model/gfn.yaml`. values can be changed from the command line, e.g. `python -m model.gfn_train gflownet.optimizer.n_train_steps=100 proxy.date=2023-06-30`.
+
 ### sources
 
 - prices: yahoo, delisted ones (PXD, MRO, HES, CTRA) from tiingo
