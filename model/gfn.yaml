@@ -69,7 +69,7 @@ proxy:
   do_clip_rewards: false
 
 logger:
-  _target_: gflownet.utils.logger.Logger
+  _target_: model.gfn_log.LocalLogger  # saves train.csv and train.png in logs/gfn
   do:
     online: false
     times: false

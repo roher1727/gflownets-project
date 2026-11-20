@@ -22,6 +22,7 @@ env = Portfolio(data.sectors, s["M"])
 
 gfn = gflownet_from_config(config, env=env)
 gfn.train()
+gfn.logger.save()
 
 # compare with random portfolios, same numbers as tb_check
 batch, _ = gfn.sample_batch(n_forward=2000, train=False)
