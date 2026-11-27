@@ -1,11 +1,13 @@
 # gives the 5 arrays of the spec (section 3.3) for a date T
 
+import warnings
+
 import numpy as np
 import pandas as pd
 from sklearn.covariance import LedoitWolf
 
 from pipeline.features import ASSET_COLS, GLOBAL_COLS, L
-from pipeline.universe import SECTOR_OF
+from pipeline.universe import SECTOR_OF, TICKERS
 
 
 class EnergyData:
@@ -15,6 +17,12 @@ class EnergyData:
         self.days = glob.index
         self.horizon = horizon
         self.tickers = list(assets.index.unique("ticker"))
+        if set(TICKERS).difference(self.tickers):
+            warnings.warn(
+                f"Loaded {len(self.tickers)} tickers from {folder}. To train with all "
+                f"{len(TICKERS)}, rerun pipeline.download, pipeline.fundamentals and pipeline.build.",
+                stacklevel=2,
+            )
         self.sectors = [SECTOR_OF[t] for t in self.tickers]
 
         assets = assets.reindex(pd.MultiIndex.from_product([self.days, self.tickers]))

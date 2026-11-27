@@ -1,24 +1,18 @@
 # downloads fundamentals from sec edgar (xbrl company facts) to data/raw/fundamentals.csv
 # run from the repo folder: python -m pipeline.fundamentals
-# SHEL, TTE and BP file 20-F and 6-K with ifrs tags (only from 2018), ENB reports in CAD
+# SHEL, TTE and BP file 20-F and 6-K with ifrs tags (only from 2018)
 
 import time
+from functools import lru_cache
 
 import pandas as pd
 import requests
 
+from pipeline.universe import CIK, REPORTING_CURRENCY
+
 URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{:010d}.json"
 HEADERS = {"User-Agent": "gflownets-project research"}
 
-CIK = {
-    "XOM": 34088, "CVX": 93410, "COP": 1163165,
-    "EOG": 821189, "DVN": 1090012, "FANG": 1539838, "OXY": 797468, "CTRA": 858470,
-    "EQT": 33213, "AR": 1433270, "HES": 4447, "PXD": 1038357, "MRO": 101778,
-    "MPC": 1510295, "VLO": 1035002, "PSX": 1534701, "DINO": 1915657, "PBF": 1534504,
-    "SHEL": 1306965, "TTE": 879764, "BP": 313807, "ENB": 895728,
-    "KMI": 1506307, "WMB": 107263, "OKE": 1039684, "EPD": 1061219, "ET": 1276187, "TRGP": 1389170,
-    "SLB": 87347, "HAL": 45012, "BKR": 1701605, "NOV": 1021860, "FTI": 1681459,
-}
 # ordinary shares per adr, the price we have is the adr
 ADR = {"SHEL": 2, "BP": 6}
 
@@ -150,6 +144,7 @@ def latest(df):
     return df.set_index("filed")["val"]
 
 
+@lru_cache(maxsize=1)
 def usd_per_cad():
     url = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXCAUS"
     cad = pd.read_csv(url, index_col=0, parse_dates=True, na_values=".").iloc[:, 0]
@@ -162,7 +157,7 @@ def company(ticker, cik):
     facts = r.json()["facts"]
     # TTE also has a couple of us-gaap tags, the real ones are in ifrs-full
     facts = {**(facts.get("ifrs-full") or facts.get("us-gaap", {})), **facts.get("dei", {})}
-    unit = "CAD" if ticker == "ENB" else "USD"
+    unit = REPORTING_CURRENCY[ticker]
 
     items = {k: ttm(get_facts(facts, tags, unit)) for k, tags in FLOWS.items()}
     items.update({k: latest(get_facts(facts, tags, unit)) for k, tags in BALANCE.items()})
@@ -182,7 +177,7 @@ def company(ticker, cik):
     out["net_debt"] = df["debt_lt"] + df["debt_st"].fillna(0) - df["cash"].fillna(0)
     out["shares"] = df["shares"]
     if unit == "CAD":
-        # ENB to USD with the rate of the filing day
+        # CAD to USD with the rate of the filing day
         fx = usd_per_cad().reindex(out.index, method="ffill")
         for col in ["ebitda", "ebitdax", "fcf", "payout", "net_debt"]:
             out[col] = out[col] * fx

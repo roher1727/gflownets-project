@@ -1,14 +1,20 @@
 # energy universe for the portfolio gflownet (spec section 2)
 # the cash node is SHV, we use the 3m tbill rate as its return
 
-SECTORS = {
-    "majors": ["XOM", "CVX", "SHEL", "TTE", "BP", "COP"],
-    "upstream": ["EOG", "DVN", "FANG", "OXY", "CTRA", "EQT", "AR", "HES", "PXD", "MRO"],
-    "refiners": ["MPC", "VLO", "PSX", "DINO", "PBF"],
-    "midstream": ["ENB", "KMI", "WMB", "OKE", "EPD", "ET", "TRGP"],
-    "services": ["SLB", "HAL", "BKR", "NOV", "FTI"],
-    "etfs": ["XLE", "XOP", "OIH", "AMLP", "USO", "UNG"],
-}
+import csv
+from pathlib import Path
+
+# Keep the action space, portfolio caps and SEC inputs on the same universe.
+SECTORS = {}
+CIK = {}
+REPORTING_CURRENCY = {}
+with Path(__file__).with_suffix(".csv").open(newline="") as f:
+    for row in csv.DictReader(f):
+        ticker = row["ticker"]
+        SECTORS.setdefault(row["sector"], []).append(ticker)
+        if row["cik"]:
+            CIK[ticker] = int(row["cik"])
+            REPORTING_CURRENCY[ticker] = row["reporting_currency"]
 
 # acquired names and their last trading day
 # yahoo does not have these tickers anymore, prices go in data/raw/delisted/<TICKER>.csv

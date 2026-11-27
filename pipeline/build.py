@@ -6,6 +6,7 @@ from pathlib import Path
 import pandas as pd
 
 from pipeline.features import asset_features, global_features
+from pipeline.universe import DELISTED, TICKERS
 
 RAW = Path("data/raw")
 OUT = Path("data/processed")
@@ -22,6 +23,11 @@ def read_optional(name, **kwargs):
 
 if __name__ == "__main__":
     prices = pd.read_parquet(RAW / "prices.parquet")
+    observed = prices.dropna(subset=["close", "adj_close"])["ticker"].unique()
+    missing = set(TICKERS).difference(DELISTED, observed)
+    if missing:
+        print("warning: no price history for " + ", ".join(sorted(missing))
+              + ". These tickers will be masked. Run python -m pipeline.download to refresh prices.")
     market = pd.read_parquet(RAW / "market.parquet")
     eia = pd.read_parquet(RAW / "eia.parquet")
     fund = read_optional("fundamentals.csv")
