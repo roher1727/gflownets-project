@@ -1,0 +1,81 @@
+fold 0 train to 2017-03-27
+  step 250 loss 147.00 train U -0.701 val U -0.752
+  step 500 loss 127.60 train U -1.517 val U -0.758
+  step 750 loss 88.60 train U -0.425 val U -0.778
+  val sharpe -0.124
+fold 1 train to 2017-09-27
+  step 250 loss 102.85 train U -0.198 val U -0.400
+  step 500 loss 30.08 train U -0.666 val U -0.386
+  val sharpe 0.636
+fold 2 train to 2018-03-27
+  step 250 loss 49.78 train U -0.848 val U -0.630
+  step 500 loss 33.41 train U -0.488 val U -0.633
+  val sharpe 0.300
+fold 3 train to 2018-09-27
+  step 250 loss 47.33 train U -0.686 val U -1.092
+  step 500 loss 90.61 train U -1.100 val U -1.109
+  val sharpe -0.172
+fold 4 train to 2019-03-27
+  step 250 loss 205.67 train U -1.328 val U -1.472
+  step 500 loss 79.33 train U -0.577 val U -1.468
+  val sharpe -1.872
+fold 5 train to 2019-09-27
+  step 250 loss 124.17 train U -1.365 val U -3.769
+  step 500 loss 56.86 train U -0.142 val U -3.768
+  val sharpe -1.397
+fold 6 train to 2020-03-27
+  step 250 loss 60.63 train U -1.015 val U -2.396
+  step 500 loss 50.38 train U -0.612 val U -2.398
+  val sharpe -0.141
+fold 7 train to 2020-09-25
+  step 250 loss 117.71 train U -1.465 val U -0.162
+  step 500 loss 219.44 train U -1.947 val U -0.159
+  val sharpe 3.352
+fold 8 train to 2021-03-26
+  step 250 loss 98.05 train U -0.977 val U -0.518
+  step 500 loss 51.93 train U -0.877 val U -0.527
+  val sharpe 1.467
+fold 9 train to 2021-09-27
+  step 250 loss 104.05 train U -0.352 val U -0.271
+  step 500 loss 91.18 train U -1.305 val U -0.259
+  val sharpe 2.409
+fold 10 train to 2022-03-25
+  step 250 loss 70.12 train U -1.421 val U -1.173
+  step 500 loss 24.94 train U -0.591 val U -1.184
+  val sharpe 0.410
+fold 11 train to 2022-09-27
+  step 250 loss 84.54 train U -0.577 val U -1.236
+  step 500 loss 24.99 train U -1.322 val U -1.233
+  val sharpe -0.731
+fold 12 train to 2023-03-27
+  step 250 loss 73.84 train U -1.857 val U -0.232
+  step 500 loss 37.63 train U -0.468 val U -0.227
+  val sharpe 2.911
+fold 13 train to 2023-09-27
+  step 250 loss 70.22 train U -2.850 val U -0.210
+  step 500 loss 77.87 train U -1.373 val U -0.209
+  val sharpe 1.568
+fold 14 train to 2024-03-27
+  step 250 loss 45.39 train U -1.183 val U -0.985
+  step 500 loss 57.33 train U -0.626 val U -0.980
+  val sharpe -1.168
+fold 15 train to 2024-09-27
+  step 250 loss 61.23 train U -1.153 val U -1.189
+  step 500 loss 56.97 train U -1.086 val U -1.202
+  val sharpe -1.122
+fold 16 train to 2025-03-27
+  step 250 loss 25.54 train U -0.492 val U -1.004
+  step 500 loss 47.53 train U -0.960 val U -0.998
+  val sharpe 1.448
+fold 17 train to 2025-09-26
+  step 250 loss 43.71 train U -0.479 val U 0.352
+  step 500 loss 36.07 train U -0.276 val U 0.363
+  val sharpe 3.503
+mean val sharpe 0.626
+              mean %  sharpe (annual)  cvar 5% %  max dd %    hhi  turnover
+1/N            1.427            0.411     29.146    74.418  0.012     0.123
+inverse vol    1.292            0.407     27.630    71.113  0.014     0.166
+max sharpe     0.511            0.171     29.233    71.974  0.143     1.274
+mean cvar      0.497            0.167     29.491    74.829  0.150     1.321
+cond gfn       1.346            0.404     28.557    73.009  0.012     0.156
+ridge top 20   0.937            0.338     26.233    68.033  0.050     0.559
