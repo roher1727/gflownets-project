@@ -102,12 +102,17 @@ class Data:
     def __init__(self, data):
         self.data = data
         self.Z = asset_features(data)
-        G = np.nan_to_num(data.G)
-        self.G = torch.tensor((G - G.mean(0)) / (G.std(0) + 1e-6), dtype=torch.float32)
+        self.G_raw = np.nan_to_num(data.G)
+        self.G = None
         self.M = torch.tensor(data.M)
         names = sorted(set(data.sectors))
         self.sec = torch.nn.functional.one_hot(torch.tensor([names.index(s) for s in data.sectors])).float()
         self.cache = {}
+
+    def set_fold(self, fold):
+        # global features normalized only with the train days of the fold
+        train = self.G_raw[self.data.days.get_indexer(fold["train"])]
+        self.G = torch.tensor((self.G_raw - train.mean(0)) / (train.std(0) + 1e-6), dtype=torch.float32)
 
     def snap(self, t):
         # small snapshot for utility(), Sigma is cached
@@ -184,11 +189,13 @@ def ridge_top(D, fold, t, horizon, n=20):
     pos = D.data.days.get_indexer(fold["train"])
     pos = pos[pos >= L - 1]
     m = D.M[pos].numpy()
-    x = D.Z[pos].numpy()[m]
+    g = D.G[pos].numpy()[:, None].repeat(D.Z.shape[1], axis=1)
+    x = np.concatenate([D.Z[pos].numpy(), g], axis=2)[m]
     y = D.data.fwd[pos][m]
     ok = ~np.isnan(y)
     model = Ridge(alpha=10.0).fit(x[ok], y[ok])
-    pred = np.where(D.M[t].numpy(), model.predict(D.Z[t].numpy()), -np.inf)
+    xt = np.concatenate([D.Z[t].numpy(), D.G[t].numpy()[None].repeat(D.Z.shape[1], axis=0)], axis=1)
+    pred = np.where(D.M[t].numpy(), model.predict(xt), -np.inf)
     w = np.zeros(len(pred) + 1)
     per_sector = {}
     for i in np.argsort(-pred):
@@ -213,6 +220,7 @@ if __name__ == "__main__":
     data = EnergyData(horizon=horizon)
     D = Data(data)
     folds = data.splits()
+    D.set_fold(folds[0])
     policy = Policy(D.Z.shape[2], D.G.shape[1], D.sec.shape[1])
 
     # logZ is in the hundreds with 100 parcels, start it from a first guess so tb does not take forever
@@ -227,6 +235,7 @@ if __name__ == "__main__":
     gfn, ridge = [], []
     for k, fold in enumerate(folds):
         print(f"fold {k} train to {fold['train'][-1].date()}", flush=True)
+        D.set_fold(fold)
         policy = train_fold(policy, D, fold, horizon, FIRST_STEPS if k == 0 else STEPS)
         for T in dates[::horizon]:
             if T in fold["test"]:
