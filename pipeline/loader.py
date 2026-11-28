@@ -29,8 +29,9 @@ class EnergyData:
         # dates with a full lookback window
         return self.days[L - 1:]
 
-    def splits(self, train_years=5, months=6, purge=20):
+    def splits(self, train_years=5, months=6, purge=None):
         # walk forward of the spec, purge days so fwd returns dont overlap
+        purge = purge or self.horizon
         days = self.dates()[:-self.horizon]
         folds = []
         end = days[0] + pd.DateOffset(years=train_years)

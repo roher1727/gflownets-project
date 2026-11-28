@@ -125,7 +125,7 @@ def asset_features(prices, market, days, fund=None):
 
     # after a delisting the last price is the final payoff
     p = ac.ffill()
-    fwd = {f"fwd_{h}": np.log(p.shift(-h) / ac) for h in (5, 20)}
+    fwd = {f"fwd_{h}": np.log(p.shift(-h) / ac) for h in (5, 20, 60)}
 
     cols = {**feats, "tradable": tradable, **fwd}
     panel = pd.DataFrame({k: v.stack(future_stack=True) for k, v in cols.items()})
