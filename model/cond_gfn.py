@@ -1,6 +1,6 @@
 # multi date gflownet: one policy per fold trained on all its train dates, it sees the features of each asset
 # the reward uses the real fwd return of the train dates, val picks the checkpoint, test is out of sample
-# python -m model.cond_gfn 20 100   (horizon and number of parcels)
+# python -m model.cond_gfn 20 100 10   (horizon, number of parcels and lam_hhi)
 
 import copy
 import sys
@@ -21,10 +21,15 @@ from pipeline.loader import EnergyData
 BETA = 8.0
 DATES = 8  # dates per step
 TRAJ = 16  # trajectories per date
-FIRST_STEPS = 2000  # first fold, the next ones start from the last model
+FIRST_STEPS = 750  # first fold, the next ones start from the last model
 STEPS = 500
 EVAL_EVERY = 250
 SAMPLES = 1000
+LAM_HHI = 10.0
+TOP = 20  # names for ridge top
+# the 25 names with 3 of the 4 fundamentals most of the days (experiment E)
+FULL = ["AR", "CTRA", "DVN", "EOG", "EQT", "FANG", "HES", "MRO", "OXY", "PXD", "ENB", "EPD", "ET", "KMI", "OKE",
+        "TRGP", "WMB", "MPC", "PBF", "PSX", "VLO", "HAL", "NOV", "COP", "XOM"]
 
 
 def corr_features(data):
@@ -155,7 +160,18 @@ def mean_weights(policy, D, t, n=SAMPLES):
 
 def score(policy, D, days, horizon):
     # mean real utility of the mean portfolio on the val days
-    return np.mean([utility(mean_weights(policy, D, t, 200)[None], D.snap(t), horizon).item() for t in days])
+    return np.mean([utility(mean_weights(policy, D, t, 200)[None], D.snap(t), horizon, lam_hhi=LAM_HHI).item()
+                    for t in days])
+
+
+def val_sharpe(policy, D, days, horizon):
+    # same measure for every lam_hhi, so we can pick lam_hhi with val
+    ex = []
+    for t in days:
+        w = mean_weights(policy, D, t, 200).numpy()
+        rf = D.snap(t)["rf"] * horizon / 252
+        ex.append(w[:-1] @ np.expm1(np.nan_to_num(D.data.fwd[t])) + w[-1] * rf - rf)
+    return np.mean(ex) / (np.std(ex) + 1e-9) * np.sqrt(252 / horizon)
 
 
 def train_fold(policy, D, fold, horizon, steps):
@@ -170,7 +186,8 @@ def train_fold(policy, D, fold, horizon, steps):
     for it in range(1, steps + 1):
         idx = np.random.choice(train, DATES, replace=False)
         w, log_pf, log_pb, logz = sample(policy, D, idx, TRAJ)
-        u = torch.cat([utility(w[j * TRAJ:(j + 1) * TRAJ], D.snap(t), horizon) for j, t in enumerate(idx)])
+        u = torch.cat([utility(w[j * TRAJ:(j + 1) * TRAJ], D.snap(t), horizon, lam_hhi=LAM_HHI)
+                       for j, t in enumerate(idx)])
         loss = ((logz + log_pf - log_reward(u, BETA) - log_pb) ** 2).mean()
         opt.zero_grad()
         loss.backward()
@@ -181,11 +198,12 @@ def train_fold(policy, D, fold, horizon, steps):
             if s > best_score:
                 best, best_score = copy.deepcopy(policy.state_dict()), s
     policy.load_state_dict(best)
-    return policy
+    return policy, val_sharpe(policy, D, val, horizon)
 
 
-def ridge_top(D, fold, t, horizon, n=20):
-    # same features, ridge predicts the fwd return, then the best 20 names with 5% each and the sector cap
+def ridge_top(D, fold, t, horizon):
+    # same features, ridge predicts the fwd return, then the best n names with the same weight and the sector cap
+    n = TOP
     pos = D.data.days.get_indexer(fold["train"])
     pos = pos[pos >= L - 1]
     m = D.M[pos].numpy()
@@ -202,7 +220,7 @@ def ridge_top(D, fold, t, horizon, n=20):
         if len(np.flatnonzero(w[:-1])) == n or pred[i] == -np.inf:
             break
         s = D.data.sectors[i]
-        if per_sector.get(s, 0) < 8:
+        if per_sector.get(s, 0) < int(0.4 * n):
             w[i] = 1 / n
             per_sector[s] = per_sector.get(s, 0) + 1
     w[-1] = 1 - w[:-1].sum()
@@ -214,10 +232,18 @@ if __name__ == "__main__":
     E.K = int(sys.argv[2]) if len(sys.argv) > 2 else 100
     E.MAX_NAME = int(0.15 * E.K)
     E.MAX_SECTOR = int(0.4 * E.K)
+    LAM_HHI = float(sys.argv[3]) if len(sys.argv) > 3 else 10.0
+    name = f"{horizon}_k{E.K}_hhi{sys.argv[3] if len(sys.argv) > 3 else 10}"
+    torch.set_num_threads(1)
     torch.manual_seed(0)
     np.random.seed(0)
 
     data = EnergyData(horizon=horizon)
+    if len(sys.argv) > 4 and sys.argv[4] == "25":
+        # only the 25 names with fundamentals, the benchmarks use the same mask
+        data.M &= np.isin(data.tickers, FULL)
+        TOP = 10
+        name += "_n25"
     D = Data(data)
     folds = data.splits()
     D.set_fold(folds[0])
@@ -227,24 +253,28 @@ if __name__ == "__main__":
     idx = np.random.choice(data.days.get_indexer(folds[0]["train"][L:]), DATES, replace=False)
     with torch.no_grad():
         w, log_pf, log_pb, _ = sample(policy, D, idx, TRAJ, grad=False)
-        u = torch.cat([utility(w[j * TRAJ:(j + 1) * TRAJ], D.snap(t), horizon) for j, t in enumerate(idx)])
+        u = torch.cat([utility(w[j * TRAJ:(j + 1) * TRAJ], D.snap(t), horizon, lam_hhi=LAM_HHI)
+                       for j, t in enumerate(idx)])
         policy.logz[-1].bias.fill_((log_reward(u, BETA) + log_pb - log_pf).mean().item())
 
     # weights of each test rebalance date, with the model of its fold
     dates = pd.DatetimeIndex(np.concatenate([f["test"] for f in folds]))
-    gfn, ridge = [], []
+    gfn, ridge, vals = [], [], []
     for k, fold in enumerate(folds):
         print(f"fold {k} train to {fold['train'][-1].date()}", flush=True)
         D.set_fold(fold)
-        policy = train_fold(policy, D, fold, horizon, FIRST_STEPS if k == 0 else STEPS)
+        policy, vs = train_fold(policy, D, fold, horizon, FIRST_STEPS if k == 0 else STEPS)
+        vals.append(vs)
+        print(f"  val sharpe {vs:.3f}", flush=True)
         for T in dates[::horizon]:
             if T in fold["test"]:
                 t = data.days.get_loc(T)
                 gfn.append(mean_weights(policy, D, t).numpy())
                 ridge.append(ridge_top(D, fold, t, horizon))
-    torch.save(policy.state_dict(), f"logs/cond_gfn_{horizon}_k{E.K}.pt")
+    torch.save(policy.state_dict(), f"logs/cond_gfn_{name}.pt")
+    print("mean val sharpe", round(float(np.mean(vals)), 3))
 
     gi, ri = iter(gfn), iter(ridge)
-    df = backtest(data, dates, extra={"cond gfn": lambda s: next(gi), "ridge top 20": lambda s: next(ri)})
-    df.to_csv(f"logs/cond_gfn_{horizon}_k{E.K}.csv", index=False)
+    df = backtest(data, dates, extra={"cond gfn": lambda s: next(gi), f"ridge top {TOP}": lambda s: next(ri)})
+    df.to_csv(f"logs/cond_gfn_{name}.csv", index=False)
     print(summary(df, horizon))
