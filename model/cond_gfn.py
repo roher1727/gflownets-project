@@ -27,8 +27,28 @@ EVAL_EVERY = 250
 SAMPLES = 1000
 
 
+def corr_features(data):
+    # (D, N, 3) with the last 60 days: beta to XLE, mean corr with the others, mean corr with its sector
+    D, N = data.M.shape
+    r = np.nan_to_num(data.X[:, :, 0])
+    xle = data.tickers.index("XLE")
+    sec = np.array(data.sectors)
+    same = (sec[:, None] == sec[None, :]) & ~np.eye(N, dtype=bool)
+    out = np.zeros((D, N, 3), dtype=np.float32)
+    for t in range(L - 1, D):
+        w = r[t - L + 1:t + 1]
+        m = data.M[t]
+        c = np.nan_to_num(np.corrcoef(w.T))
+        var = w[:, xle].var() + 1e-12
+        out[t, :, 0] = ((w - w.mean(0)) * (w[:, xle] - w[:, xle].mean())[:, None]).mean(0) / var
+        others = m[None, :] & ~np.eye(N, dtype=bool)
+        out[t, :, 1] = (c * others).sum(1) / others.sum(1).clip(1)
+        out[t, :, 2] = (c * (same & m[None, :])).sum(1) / (same & m[None, :]).sum(1).clip(1)
+    return out
+
+
 def asset_features(data):
-    # (D, N, F): the 16 features of the last day, momentum 20 and 60, has fundamentals
+    # (D, N, F): the 16 features of the last day, momentum 20 and 60, has fundamentals, the 3 corr features
     # z-score across the tradable names of each day, so the scale does not change over time
     r = pd.DataFrame(np.nan_to_num(data.X[:, :, 0]))
     mom20 = r.rolling(20, min_periods=1).sum().to_numpy()
@@ -37,7 +57,7 @@ def asset_features(data):
     has_fund = np.isin(data.tickers, fund).astype(np.float32)
     D, N = data.M.shape
     F = np.concatenate([np.nan_to_num(data.X), mom20[..., None], mom60[..., None],
-                        np.broadcast_to(has_fund, (D, N))[..., None]], axis=2).astype(np.float32)
+                        np.broadcast_to(has_fund, (D, N))[..., None], corr_features(data)], axis=2).astype(np.float32)
     M = data.M[..., None]
     n = M.sum(axis=1, keepdims=True).clip(1)
     mean = (F * M).sum(axis=1, keepdims=True) / n
