@@ -8,7 +8,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
-from pipeline.universe import DELISTED, TICKERS
+from pipeline.universe import DELISTED, FIRST_DAY, TICKERS
 
 START = "2012-01-01"
 RAW = Path("data/raw")
@@ -51,18 +51,24 @@ def clean_cols(df):
 
 
 def download_prices():
-    data = yf.download(TICKERS, start=START, auto_adjust=False, progress=False, threads=False)
+    # yahoo reuses old tickers for new companies, so the delisted ones only come from tiingo
+    active = [t for t in TICKERS if t not in DELISTED]
+    data = yf.download(active, start=START, auto_adjust=False, progress=False, threads=False)
     prices = clean_cols(data.stack(level="Ticker", future_stack=True).reset_index())
     prices = prices.dropna(subset=["close"])
 
-    for ticker in DELISTED:
+    for ticker, last in DELISTED.items():
         path = RAW / "delisted" / f"{ticker}.csv"
-        if path.exists():
-            old = clean_cols(pd.read_csv(path, parse_dates=["Date"]))
-            old["ticker"] = ticker
-            prices = pd.concat([prices[prices.ticker != ticker], old])
-        elif ticker not in set(prices.ticker):
+        if not path.exists():
             print(f"warning: no prices for {ticker}, put them in {path}")
+            continue
+        old = clean_cols(pd.read_csv(path, parse_dates=["Date"]))
+        old["ticker"] = ticker
+        # tiingo has some stray rows after the last day
+        prices = pd.concat([prices, old[old.date <= last]])
+
+    for ticker, first in FIRST_DAY.items():
+        prices = prices[(prices.ticker != ticker) | (prices.date >= first)]
 
     return prices[["date", "ticker", "open", "high", "low", "close", "adj_close", "volume"]]
 
