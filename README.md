@@ -27,15 +27,15 @@ use:
 ```python
 from pipeline.loader import EnergyData
 
-data = EnergyData(horizon=20)  # 5 or 20
+data = EnergyData(horizon=20)  # 5, 20 or 60
 s = data.snapshot("2024-06-28")
 # s["X"] (N, 60, 16), s["G"] (60, 12), s["Sigma"] (N, N), s["M"] (N,), s["fwd"] (N,), s["rf"]
 
-for fold in data.splits():  # 5y train (expanding), 6m val, 6m test, 20 days purge
+for fold in data.splits():  # 5y train (expanding), 6m val, 6m test, purge = horizon
     fold["train"], fold["val"], fold["test"]
 ```
 
-N = 39 always (`data.tickers`, `data.sectors`), if a name is not trading that day M is False.
+N = 148 always (`data.tickers`, `data.sectors`): 142 energy stocks and 6 etfs, 57 of them are delisted (bought or bankrupt) so the backtest has no survivorship bias. if a name is not trading that day, or its 20 day ADV is below 25M, M is False. about 85 names are tradable each day.
 
 asset features: log_ret, oc_ret, hl_range, dollar_vol, vol_ratio, rv20, rv60, rsi14, macd_hist, beta_wti, beta_ng, beta_crack, ev_ebitdax, fcf_yield, nd_ebitda, sh_yield
 
@@ -69,9 +69,28 @@ the [gflownet library](https://github.com/alexhernandezgarcia/gflownet) is in re
 
 `python -m model.gfn_train` trains their tb agent on one day with the config in `model/gfn.yaml`. values can be changed from the command line, e.g. `python -m model.gfn_train gflownet.optimizer.n_train_steps=100 proxy.date=2023-06-30`.
 
+### benchmarks
+
+`python -m model.benchmarks` runs 4 classic portfolios with [skfolio](https://skfolio.org): 1/N, inverse vol, max sharpe and mean-cvar. they only use the past 60 days of returns, max sharpe and mean-cvar have the same caps as the env (15% per name, 40% per sector). it rebalances every 20 days on the test dates of all the folds (out of sample) and uses fwd only to measure, with 10 bps of cost.
+
+what we got with the 148 names (95 rebalances, 2017-10 to 2026-09, returns per 20 days):
+
+- 1/N: mean 1.43%, sharpe 0.41, max dd 74%
+- inverse vol: mean 1.29%, sharpe 0.41, max dd 71%
+- max sharpe: mean 0.51%, sharpe 0.17, max dd 72%
+- mean-cvar: mean 0.50%, sharpe 0.17, max dd 75%
+
+with the old 39 names 1/N had sharpe 0.45 and max dd 67%, most of the difference is the bankrupt names that were missing. when no capped portfolio beats the tbill in the last 60 days max sharpe and mean-cvar go all cash. to compare the gflownet pass it as `backtest(data, dates, extra={"gfn": f})` with `f(snapshot) -> weights (N+1,)`.
+
+### gflownet backtest
+
+`python -m model.gfn_backtest 20 100` trains a gflownet on each rebalance date (horizon 20, 100 parcels of 1%, the caps stay 15% and 40%). the reward only sees the past: fwd is the mean of the last 60 days times the horizon. it compares the mean of 1000 samples and the best sample with the benchmarks. with 148 names and 20 days: 5% parcels sharpe 0.38, 1% parcels 0.41, almost the same portfolio as 1/N.
+
+`python -m model.cond_gfn 20 100` is the multi date version: one policy per fold trained on all its train dates with the real fwd return as reward, val picks the checkpoint. the same small net scores each asset from its features (16 features, momentum 20 and 60, has fundamentals, sector) and the global ones, and logZ depends on the date. it also runs ridge top 20, a ridge on the same features that buys the best 20 names, to compare with the same information.
+
 ### sources
 
-- prices: yahoo, delisted ones (PXD, MRO, HES, CTRA) from tiingo
+- prices: yahoo, delisted ones (57 names) from tiingo. yahoo reuses old tickers for new companies so the delisted ones only come from tiingo, CHRD starts in 2020-11 (before that yahoo has the old oasis)
 - futures front month and dxy: yahoo
 - spot prices for betas, ovx, breakeven, tbill: FRED
 - crude and distillate stocks, rig count (monthly): EIA
@@ -84,6 +103,7 @@ we dont have the futures curves (CL6, CO6, NG3), if someone has them put `data/r
 - betas with spot prices so no roll jumps
 - EIA from the wednesday release, fundamentals from the day after the filing, monthly rigs from the 1st of next month
 - global features are not normalized
+- fundamentals are only for the first 33 stocks, the other 109 and the etfs get 0 (sector median)
 - fundamentals are last 4 quarters, or the full year when the quarters dont add up. if a company has two tags for the same balance item we use the one it uses more
 - SHEL, TTE and BP come from their 20-F and 6-K (ifrs), only from 2018, before that they get 0 (sector median). BP has no share count in the sec data so it only has nd_ebitda. one SHEL adr is 2 shares and one BP adr is 6
 - ENB reports in CAD, we pass it to USD with the FRED rate (DEXCAUS) of the filing day
