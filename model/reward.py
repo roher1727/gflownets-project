@@ -31,7 +31,7 @@ def utility(w, snap, horizon=20, w_prev=None, lam_cvar=20.0, lam_hhi=10.0):
     n_tail = max(1, int(0.05 * daily.shape[1]))
     cvar = -daily.topk(n_tail, dim=1, largest=False).values.mean(dim=1)
 
-    hhi = (w ** 2).sum(dim=1)
+    hhi = (stocks ** 2).sum(dim=1)
     return sharpe - lam_cvar * cvar - lam_hhi * hhi
 
 
