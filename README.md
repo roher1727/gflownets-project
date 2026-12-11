@@ -117,3 +117,7 @@ we dont have the futures curves (CL6, CO6, NG3), if someone has them put `data/r
 .venv/bin/python -m unittest discover -s tests -v
 .venv/bin/python tests/benchmark_ts_gfn_exact.py
 ```
+
+## GRID
+
+`GRID/` is copied from [anony-sub-papers/GRID](https://github.com/anony-sub-papers/GRID) for macro tail-risk scenario generation. see `GRID/README.md` for install and usage (it has its own `pyproject.toml` and uses a local mlflow server).
