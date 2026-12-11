@@ -97,8 +97,14 @@ D and E: lam_hhi does not change anything, the val sharpe and the test portfolio
 - 3 global features are always 0 (wti_curve, brent_curve, ng_spread, we dont have the futures curves)
 - fundamentals only for the first 33 stocks, 25 of them have 3 of the 4 most of the days (AR CTRA DVN EOG EQT FANG HES MRO OXY PXD ENB EPD ET KMI OKE TRGP WMB MPC PBF PSX VLO HAL NOV COP XOM). the other 115 names get 0
 
+## later code changes (not re-run yet)
+
+runs C to E above were run before two later changes on main, so those csvs and logs are still from the v1/v2 mlp version:
+- `model/reward.py` (`a32e8e1`): hhi now only sums over stock weights, cash is not penalized
+- `model/cond_gfn.py` (`78afca8`): switched to a 60d conv1d + 4-head cross-asset attention encoder conditioned on `w_prev`, added a marginal risk term in step logits, prioritized replay buffer with off-policy tb + vargrad, beta annealing (4 -> 14), and `mean_weights` now averages the top 10% of 1000 samples by `log P_F - log P_B` (temp 0.75). note it dropped the 3 v2 corr features and normalizes G globally again.
+
 ## next
 
-- the output of the gflownet: besides the mean of the 1000 samples, try one random sample, the sample with the best estimated U (logZ + log pf - log pb) and the mean of the 50 best
+- re-run `model/cond_gfn.py` after those changes and compare against C to E (also check single random sample vs top-1 vs top-10% mean)
 - F: multi date with h=5
 - G: same check with the gflownet library (date in the state, vargrad with one date per batch)

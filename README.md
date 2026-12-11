@@ -57,7 +57,7 @@ for t in range(K):
 logR = log_reward(utility(env.weights(state), s), beta)
 ```
 
-sharpe is over the horizon, not annual (with the annual one about 25% of U hit the clip at 5). cvar is daily. lam_cvar and lam_hhi are not in the spec, 20 and 10 for now (with 10 and 1 they did almost nothing). with this scale beta should be around 8.
+sharpe is over the horizon, not annual (with the annual one about 25% of U hit the clip at 5). cvar is daily. hhi is computed on stock weights only (cash is excluded). lam_cvar and lam_hhi are not in the spec, 20 and 10 for now (with 10 and 1 they did almost nothing). with this scale beta should be around 8.
 
 `python -m model.tb_check` trains a small mlp with tb on one day to check that env and reward work together (about 15s, U goes from -1.7 random to -1.1).
 
@@ -86,7 +86,7 @@ with the old 39 names 1/N had sharpe 0.45 and max dd 67%, most of the difference
 
 `python -m model.gfn_backtest 20 100` trains a gflownet on each rebalance date (horizon 20, 100 parcels of 1%, the caps stay 15% and 40%). the reward only sees the past: fwd is the mean of the last 60 days times the horizon. it compares the mean of 1000 samples and the best sample with the benchmarks. with 148 names and 20 days: 5% parcels sharpe 0.38, 1% parcels 0.41, almost the same portfolio as 1/N.
 
-`python -m model.cond_gfn 20 100` is the multi date version: one policy per fold trained on all its train dates with the real fwd return as reward, val picks the checkpoint. the same small net scores each asset from its features (16 features, momentum 20 and 60, has fundamentals, sector) and the global ones, and logZ depends on the date. it also runs ridge top 20, a ridge on the same features that buys the best 20 names, to compare with the same information.
+`python -m model.cond_gfn 20 100` is the multi date version: one policy per fold trained on all its train dates with the real fwd return as reward, val picks the checkpoint, compared against ridge top 20 on the same features. the current version uses a temporal conv1d + cross-asset attention encoder conditioned on previous weights, a marginal risk term in step logits, a prioritized replay buffer with off-policy TB + VarGrad, beta annealing (4 -> 14), and averages the top 10% of samples by `log P_F - log P_B`. experiment logs and tables for the earlier runs (A to E) are in `results/README.md`.
 
 ### sources
 
@@ -108,3 +108,12 @@ we dont have the futures curves (CL6, CO6, NG3), if someone has them put `data/r
 - SHEL, TTE and BP come from their 20-F and 6-K (ifrs), only from 2018, before that they get 0 (sector median). BP has no share count in the sec data so it only has nd_ebitda. one SHEL adr is 2 shares and one BP adr is 6
 - ENB reports in CAD, we pass it to USD with the FRED rate (DEXCAUS) of the filing day
 - PSX and COP use their own tags for capex and pretax income, we use investing cash flow and net income + taxes
+
+## thompson sampling gflownet
+
+`model/ts_gfn.py` implements TS-GFN (Rector-Brooks et al., 2023) on single-date snapshots of `PortfolioEnv` to compare against standard TB-GFN. `model/ts_gfn_exact.py` checks exact TV distance and `logZ` error on a small 3-asset synthetic universe. plots are in `ts_gfn_comparison.ipynb`.
+
+```
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python tests/benchmark_ts_gfn_exact.py
+```

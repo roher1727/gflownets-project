@@ -1,7 +1,6 @@
-#Exact terminal-distribution diagnostic for a SMALL portfolio universe only.
-#Enumerates every feasible state, then propagates each head's probability mass
-#through the DAG. This is a correctness diagnostic
-#No empirical-histogram sampling error, importance weights, or invented oracle labels.
+# Exact terminal probabilities for small portfolio universes.
+# Enumerate feasible states and propagate each head's mass through the DAG
+# to compare the policy with the normalized terminal rewards.
 
 import itertools
 import numpy as np
@@ -86,11 +85,8 @@ class ExactReference:
 
 
 class SmallSyntheticData:
-    #Deterministic, three-asset unit-test environment; NOT actual market data.
-
-    #With 15% caps, at least 55% cash is unavoidable here. This small
-    #state space exists only to test correctness against an exactly known target.
-    
+    # Three synthetic assets keep the exact state space small enough for tests.
+    # The 15% position cap forces at least 55% cash.
     horizon = 20
     tickers = ['SYNTH_A', 'SYNTH_B', 'SYNTH_C']
     sectors = ['sector_A', 'sector_B', 'sector_C']

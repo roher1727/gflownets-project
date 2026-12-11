@@ -1,7 +1,6 @@
-#Based on Rector-Brooks et al. (2023), https://arxiv.org/abs/2306.17693.
-#Shared trunk, bootstrapped output heads, frozen randomized prior networks,
-#1 head/complete trajectory + the environment's shared backward policy.
-#No market forecasting: each run trains and evaluates on the SAME snapshot.
+# Thompson sampling with bootstrapped heads and frozen randomized priors.
+# Based on Rector-Brooks et al. (2023), https://arxiv.org/abs/2306.17693.
+# Each trajectory uses one head. Training and evaluation share a market snapshot.
 
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -93,7 +92,7 @@ class Policy(nn.Module):
 
 @torch.no_grad()
 def rollout(env, policy, batch_size, random=False):
-    #Store complete trajectories; a sampled head stays fixed for all K steps.
+    # Keep the sampled head fixed for all K steps of a trajectory.
     state = env.reset(batch_size)
     heads = (torch.zeros(batch_size, dtype=torch.long) if random or policy.n_heads == 1
              else torch.randint(policy.n_heads, (batch_size,)))
@@ -117,7 +116,7 @@ def rollout(env, policy, batch_size, random=False):
 
 
 def tb_residual(policy, trajectory, log_r):
-    #Re-score every sampled trajectory under EVERY head (off-policy TB).
+    # Every head learns from the sampled trajectories through off-policy TB.
     logits = policy(trajectory['x'])  # B, K, H, A
     log_probs = logits.masked_fill(~trajectory['mask'].unsqueeze(2), -torch.inf).log_softmax(-1)
     index = trajectory['action'][:, :, None, None].expand(-1, -1, policy.n_heads, 1)
@@ -312,12 +311,8 @@ def fit(env, snapshot, cfg, seed, thompson, probe, probe_log_r, verbose=True,
 
 def run_comparison(data=None, date='2024-06-28', seeds=(0, 1, 2), cfg=None,
                    out_dir='results/ts_gfn', threads=1, verbose=True, exact=False):
-    #Sequential CPU runs with equal training trajectories, not equal compute.
-
-    #Exports per-seed metrics, per-portfolio metrics, checkpoint histories,
-    #allocations, model checkpoints and configuration. No existing scripts change.
-    #Use a NEW output directory per experiment; accidental overwrite is rejected.
-    
+    # Runs share a training-trajectory budget; runtime can differ by method.
+    # Require a fresh output directory to protect earlier experiment results.
     cfg = cfg or Config()
     seeds = tuple(int(s) for s in seeds)
     if not seeds or len(set(seeds)) != len(seeds) or min(seeds) < 0:
@@ -417,7 +412,7 @@ def load_results(out_dir):
 
 
 def plot_comparison(result):
-    """Mean +/- one training-seed SD; bands are NOT confidence intervals."""
+    """Plot means with one standard deviation across training seeds."""
     import matplotlib.pyplot as plt
     history, summary = result['history'], result['summary']
     fig, axes = plt.subplots(2, 2, figsize=(12, 8))
